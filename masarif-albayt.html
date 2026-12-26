@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>body{margin:0}[hidden]{display:none!important}</style>
+<title>مصاريف البيت</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="تطبيق لحساب مصاريف البيت: الأكل والشرب والفواتير وغيرها، في جدول شهري مع عدد أفراد العائلة ونصيب كل فرد. Household expense tracker in Arabic.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap">
+<style>
+/* layout: summary band, entry form, category table, expense table */
+:root{--bg:#f2f6f4;--card:#fff;--fg:#16302a;--mute:#5b736c;--line:#d5e2dd;--accent:#0f766e;--on:#fff;--bad:#b42318}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1816;--card:#152421;--fg:#e4f0ec;--mute:#93aca4;--line:#2a403b;--accent:#4fd1c0;--on:#06231f;--bad:#ff8f85;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1816;--card:#152421;--fg:#e4f0ec;--mute:#93aca4;--line:#2a403b;--accent:#4fd1c0;--on:#06231f;--bad:#ff8f85;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:15px/1.7 Cairo,Tahoma,sans-serif;direction:rtl}
+*{box-sizing:border-box}
+main{max-width:720px;margin:auto;padding-block:20px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:18px}
+h1{margin:0;font-size:28px;font-weight:800}h2{margin:0 0 8px;font-size:18px}
+section{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);min-width:0}
+input,select,button{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:7px;padding:7px 10px;width:100%}
+button{cursor:pointer;background:var(--accent);color:var(--on);border:0;font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.sum b{display:block;font-size:24px;color:var(--accent);font-variant-numeric:tabular-nums}
+.sum span,.note{color:var(--mute);font-size:13px}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}th{font-size:13px;color:var(--mute)}
+td button{background:transparent;color:var(--bad);width:auto;padding:2px 8px}
+.over{color:var(--bad)!important}
+.bar{height:8px;background:var(--bg);border-radius:4px;overflow:hidden;min-width:60px}.bar i{display:block;height:100%;background:var(--accent)}.bar.hot i{background:var(--bad)}
+.months{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;align-items:end;text-align:center;font-size:12px;color:var(--mute);direction:ltr}
+.months div{min-width:0}.months i{display:block;background:var(--accent);border-radius:4px 4px 0 0;margin-inline:auto;width:70%}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1 1 140px;min-width:0;width:auto}
+.ghost{background:transparent;color:var(--accent);border:1px solid var(--line)}
+.chk{display:flex;flex-direction:row;gap:8px;align-items:center;font-size:15px;color:var(--fg);flex:1}.chk input{width:auto}.done{text-decoration:line-through;color:var(--mute)}
+ul{list-style:none;padding:0;margin:8px 0 0}li{display:flex;gap:8px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);min-width:0}li>span{flex:1;min-width:0;overflow-wrap:anywhere}li button{width:auto;padding:2px 10px}
+#advice{white-space:pre-wrap;overflow-wrap:anywhere}
+td .edit{color:var(--accent)}
+</style>
+<main>
+<header><h1>مصاريف البيت</h1><div class="note" id="status">جارٍ التحميل…</div></header>
+<section><div class="grid">
+<label>الشهر<input type="month" id="month"></label>
+<label>عدد أفراد العائلة<input type="number" id="family" min="1" max="50" inputmode="numeric"></label>
+<label>ميزانية الشهر (اختياري)<input type="number" id="budget" min="0" inputmode="decimal"></label>
+<label>العملة<input id="currency" maxlength="6"></label>
+</div></section>
+<section class="sum">
+<div><span>مجموع الشهر</span><b id="total">0</b></div>
+<div><span>نصيب الفرد</span><b id="each">0</b></div>
+<div><span>الباقي من الميزانية</span><b id="left">—</b></div>
+<div><span>مقارنة بالشهر السابق</span><b id="diff">—</b></div>
+<div><span>المتوسط اليومي</span><b id="daily">—</b></div>
+<div><span>المتوقع آخر الشهر</span><b id="forecast">—</b></div>
+<div style="grid-column:1/-1"><div class="bar" id="bbar" hidden><i></i></div><span id="bnote"></span></div>
+</section>
+<section><h2 id="ftitle">إضافة مصروف</h2><form id="form" class="grid">
+<label>الصنف<select id="cat"></select></label>
+<label>المبلغ<input type="number" id="amount" min="0.01" step="any" inputmode="decimal" required></label>
+<label>التاريخ<input type="date" id="date" required></label>
+<label>ملاحظة<input id="note" maxlength="80" placeholder="مثلاً: خضر وفواكه"></label>
+<label>من دفع (اختياري)<input id="payer" maxlength="30" list="payers"><datalist id="payers"></datalist></label>
+<button id="add">إضافة</button><button type="button" id="cancel" class="ghost" hidden>إلغاء التعديل</button></form>
+<form id="catform" class="row" style="margin-top:12px"><input id="newcat" maxlength="30" aria-label="صنف جديد" placeholder="صنف جديد، مثلاً: هدايا" required><button class="ghost">إضافة صنف</button></form></section>
+<section><h2>المصاريف الثابتة</h2><div class="note">الكراء والإنترنت وما يتكرر كل شهر. تُضاف كلها للشهر المختار بضغطة واحدة، دون تكرار.</div>
+<form id="fxform" class="row"><input id="fxname" maxlength="40" aria-label="اسم المصروف الثابت" placeholder="الاسم، مثلاً: الإنترنت" required><select id="fxcat" aria-label="الصنف"></select><input type="number" id="fxamount" min="0.01" step="any" aria-label="المبلغ" placeholder="المبلغ" required><button class="ghost">حفظ</button></form>
+<ul id="fxlist"></ul><button type="button" id="fxapply" hidden style="margin-top:10px"></button></section>
+<section><h2>حد لكل صنف</h2><div class="note">حدّد سقفاً شهرياً، وسينبّهك التطبيق عند الاقتراب منه. اتركه فارغاً أو صفراً لإلغائه.</div>
+<form id="limform" class="row"><select id="limcat" aria-label="الصنف"></select><input type="number" id="limamount" min="0" step="any" aria-label="الحد" placeholder="الحد الشهري"><button class="ghost">حفظ الحد</button></form><ul id="limits"></ul></section>
+<section><h2>قائمة التسوق</h2><form id="shopform" class="row"><input id="shopitem" maxlength="60" aria-label="غرض" placeholder="مثلاً: حليب، خبز" required><button class="ghost">إضافة للقائمة</button></form><ul id="shop"></ul></section>
+<section id="aisec" hidden><h2>نصائح للتوفير</h2><div class="note">يحلّل Claude مجاميع هذا الشهر ويقترح طرقاً للتوفير. يُحتسب من حدود استعمالك.</div><button type="button" id="ask" style="margin-top:8px">حلّل مصاريفي</button><div id="advice"></div></section>
+<section><h2>آخر ستة أشهر</h2><div class="months" id="months"></div></section>
+<section><h2>حسب الصنف</h2><div class="wrap"><table><thead><tr><th>الصنف</th><th>المبلغ</th><th>لكل فرد</th><th>النسبة</th></tr></thead><tbody id="cats"></tbody></table></div></section>
+<section id="paysec" hidden><h2>من دفع هذا الشهر</h2><div class="wrap"><table><thead><tr><th>الاسم</th><th>المبلغ</th></tr></thead><tbody id="pays"></tbody></table></div></section>
+<section><h2>سجل المصاريف</h2><div class="row"><input type="search" id="q" aria-label="بحث" placeholder="ابحث بالصنف أو الملاحظة أو الاسم"><button type="button" id="csv" class="ghost" hidden>تنزيل الشهر (CSV)</button></div><div class="wrap"><table><thead><tr><th>التاريخ</th><th>الصنف</th><th>ملاحظة</th><th>المبلغ</th><th></th></tr></thead><tbody id="rows"></tbody></table></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const CATS=['الأكل','الشرب','الكراء','الكهرباء والغاز','الماء','الإنترنت والهاتف','النقل','الصحة','الدراسة','الملابس','أخرى'];
+let editing=null,downloads=null;
+const allCats=()=>[...new Set([...CATS,...(settings.custom||[]),...items.map(x=>x.cat)])];
+function fillCats(){const all=allCats();for(const k of ['cat','fxcat','limcat']){const el=$(k),v=el.value;el.textContent='';all.forEach(c=>el.add(new Option(c,c)));if(all.includes(v))el.value=v}}
+const monthList=()=>items.filter(x=>String(x.date).startsWith($('month').value)).sort((a,b)=>String(b.date).localeCompare(a.date));
+const sum=l=>l.reduce((a,x)=>a+Number(x.amount),0);
+const shift=(m,k)=>{const [y,mo]=m.split('-').map(Number),t=new Date(y,mo-1+k,1);return t.getFullYear()+'-'+pad(t.getMonth()+1)};
+const pad=n=>String(n).padStart(2,'0'),d=new Date(),today=d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+$('date').value=today;$('month').value=today.slice(0,7);
+let items=[],settings={family:4,budget:'',currency:'دج'},db=null,base='',ready=false;
+const KEY='masarif';
+const local={load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}},save(){try{localStorage.setItem(KEY,JSON.stringify({items,settings}));return true}catch(e){return false}}};
+const fmt=n=>(Math.round(n*100)/100).toLocaleString('en-US')+' '+settings.currency;
+function fill(){for(const k of ['family','budget','currency'])if(document.activeElement!==$(k))$(k).value=settings[k]}
+function cell(tr,t){const td=tr.insertCell();td.textContent=t;return td}
+function empty(body,cols,t){const td=cell(body.insertRow(),t);td.colSpan=cols;td.className='note'}
+function render(){
+ fillCats();const list=monthList();
+ const total=sum(list),n=Math.max(1,parseInt(settings.family)||1);
+ $('total').textContent=fmt(total);$('each').textContent=fmt(total/n);
+ const b=parseFloat(settings.budget);$('left').textContent=b>0?fmt(b-total):'—';$('left').className=b>0&&total>b?'over':'';
+ $('cats').textContent='';$('rows').textContent='';
+ const cur=$('month').value||today.slice(0,7),ofM=m=>sum(items.filter(x=>String(x.date).startsWith(m)));
+ const prev=ofM(shift(cur,-1));$('diff').textContent=prev>0?(total>prev?'+':'')+Math.round((total-prev)/prev*100)+'%':'—';$('diff').className=prev>0&&total>prev?'over':'';$('diff').dir='ltr';
+ $('bbar').hidden=!(b>0);$('bnote').textContent='';
+ if(b>0){const p=total/b*100;$('bbar').firstChild.style.width=Math.min(100,p)+'%';$('bbar').classList.toggle('hot',p>=80);$('bnote').textContent='صرفتم '+Math.round(p)+'% من الميزانية'+(p>100?'، وقد تجاوزتموها.':p>=80?'، انتبهوا.':'.')}
+ const ms=[-5,-4,-3,-2,-1,0].map(k=>shift(cur,k)),vals=ms.map(ofM),max=Math.max(...vals,1);$('months').textContent='';
+ ms.forEach((m,i)=>{const d=document.createElement('div'),v=document.createElement('span'),bar=document.createElement('i'),l=document.createElement('div');v.textContent=vals[i]?Math.round(vals[i]).toLocaleString('en-US'):'0';bar.style.height=(vals[i]/max*90+2)+'px';l.textContent=m.slice(5)+'/'+m.slice(2,4);d.append(v,bar,l);$('months').append(d)});
+ extras(list,total,cur);
+ const pay={};list.forEach(x=>{if(x.payer)pay[x.payer]=(pay[x.payer]||0)+Number(x.amount)});
+ $('pays').textContent='';$('paysec').hidden=!Object.keys(pay).length;Object.entries(pay).sort((a,c)=>c[1]-a[1]).forEach(([k,v])=>{const tr=$('pays').insertRow();cell(tr,k);cell(tr,fmt(v))});
+ $('payers').textContent='';[...new Set(items.map(x=>x.payer).filter(Boolean))].forEach(p=>$('payers').append(new Option(p)));
+ allCats().map(c=>[c,sum(list.filter(x=>x.cat===c))]).filter(a=>a[1]).sort((a,c)=>c[1]-a[1]).forEach(([c,s])=>{const tr=$('cats').insertRow();[c,fmt(s),fmt(s/n)].forEach(t=>cell(tr,t));
+  const td=cell(tr,Math.round(s/total*100)+'%'),bar=document.createElement('div'),i=document.createElement('i');bar.className='bar';i.style.width=s/total*100+'%';bar.append(i);td.append(bar)});
+ const q=$('q').value.trim(),shown=list.filter(x=>!q||[x.cat,x.note,x.payer].join(' ').includes(q));
+ shown.forEach(x=>{const tr=$('rows').insertRow();[x.date,x.cat,[x.note,x.payer].filter(Boolean).join(' — '),fmt(Number(x.amount))].forEach(t=>cell(tr,t));
+  const btn=document.createElement('button');btn.textContent='حذف';let armed=false;
+  btn.onclick=()=>{if(!armed){armed=true;btn.textContent='تأكيد؟';return}remove(x.id)};const ed=document.createElement('button');ed.textContent='تعديل';ed.className='edit';ed.onclick=()=>edit(x);tr.insertCell().append(ed,btn)});
+ if(list.length&&!shown.length)empty($('rows'),5,'لا توجد نتائج لهذا البحث.');
+ if(!list.length){empty($('cats'),4,'ستظهر هنا مجاميع الأكل والشرب وغيرها.');empty($('rows'),5,'لا توجد مصاريف في هذا الشهر. أضف أول مصروف من الأعلى.')}
+}
+function li(ul,node,label,fn){const l=document.createElement('li'),b=document.createElement('button');b.type='button';b.className='ghost';b.textContent=label;b.onclick=fn;l.append(node,b);$(ul).append(l)}
+const span=t=>{const e=document.createElement('span');e.textContent=t;return e};
+function change(patch){if(!ready)return;settings={...settings,...patch};render();saveSettings()}
+function extras(list,total,cur){
+ const [y,m]=cur.split('-').map(Number),days=new Date(y,m,0).getDate(),now=today.slice(0,7),passed=cur<now?days:cur===now?d.getDate():0;
+ $('daily').textContent=passed&&total?fmt(total/passed):'—';
+ const fixedIds=new Set((settings.fixed||[]).map(f=>'fx-'+f.id+'-'+cur)),fixedSum=sum(list.filter(x=>fixedIds.has(x.id)));
+ $('forecast').textContent=cur===now&&total?fmt(fixedSum+(total-fixedSum)/passed*days):'—';
+ $('fxlist').textContent='';(settings.fixed||[]).forEach(f=>li('fxlist',span(f.name+' — '+f.cat+' — '+fmt(f.amount)),'إزالة',()=>change({fixed:settings.fixed.filter(g=>g.id!==f.id)})));
+ const missing=(settings.fixed||[]).filter(f=>!list.some(x=>x.id==='fx-'+f.id+'-'+cur));
+ $('fxapply').hidden=!missing.length;$('fxapply').textContent='أضف المصاريف الثابتة لهذا الشهر ('+missing.length+')';
+ $('limits').textContent='';Object.entries(settings.limits||{}).forEach(([c,max])=>{const spent=sum(list.filter(x=>x.cat===c)),p=spent/max*100,box=span(c+': '+fmt(spent)+' من '+fmt(max)+(p>100?' — تجاوزتم الحد':p>=80?' — اقتربتم من الحد':'')),bar=document.createElement('div'),i=document.createElement('i');
+  bar.className='bar'+(p>=80?' hot':'');i.style.width=Math.min(100,p)+'%';bar.append(i);box.append(bar);li('limits',box,'إزالة',()=>{const l={...settings.limits};delete l[c];change({limits:l})})});
+ $('shop').textContent='';(settings.shop||[]).forEach(it=>{const lab=document.createElement('label'),cb=document.createElement('input');lab.className='chk';cb.type='checkbox';cb.checked=it.done;const t=span(it.name);if(it.done)t.className='done';lab.append(cb,t);
+  cb.onchange=()=>change({shop:settings.shop.map(g=>g.id===it.id?{...g,done:cb.checked}:g)});li('shop',lab,'إزالة',()=>change({shop:settings.shop.filter(g=>g.id!==it.id)}))});
+}
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+$('fxform').onsubmit=e=>{e.preventDefault();const amount=parseFloat($('fxamount').value),name=$('fxname').value.trim();if(!ready||!name||!(amount>0))return;change({fixed:[...(settings.fixed||[]),{id:uid(),name,cat:$('fxcat').value,amount}]});e.target.reset()};
+$('limform').onsubmit=e=>{e.preventDefault();if(!ready)return;const l={...(settings.limits||{})},v=parseFloat($('limamount').value);if(v>0)l[$('limcat').value]=v;else delete l[$('limcat').value];change({limits:l});$('limamount').value=''};
+$('shopform').onsubmit=e=>{e.preventDefault();const name=$('shopitem').value.trim();if(!ready||!name)return;change({shop:[...(settings.shop||[]),{id:uid(),name,done:false}]});$('shopitem').value=''};
+$('fxapply').onclick=async()=>{if(!ready)return;const m=$('month').value;$('fxapply').disabled=true;
+ for(const f of settings.fixed||[]){const id='fx-'+f.id+'-'+m;if(items.some(x=>x.id===id))continue;const x={id,cat:f.cat,amount:f.amount,date:m+'-01',note:f.name,payer:''};
+  if(db){try{await db.doc(base+'/lists/expenses/'+id).set(x)}catch(e){fail();break}}else{items=[...items,x];persistLocal()}}
+ $('fxapply').disabled=false;render()};
+let ai=null;
+$('ask').onclick=async()=>{const list=monthList();if(!list.length){$('advice').textContent='أضف بعض المصاريف أولاً.';return}
+ const data=allCats().map(c=>[c,sum(list.filter(x=>x.cat===c))]).filter(a=>a[1]).map(a=>a[0]+': '+a[1]).join('\n');
+ $('ask').disabled=true;$('advice').textContent='جارٍ التحليل…';
+ try{await ai('أنت مستشار ميزانية أسرية. أجب بالعربية بنص عادي دون تنسيق Markdown. قدّم ثلاث نصائح قصيرة وعملية للتوفير اعتماداً على هذه الأرقام فقط.\nعدد الأفراد: '+settings.family+'\nالعملة: '+settings.currency+'\nالميزانية: '+(settings.budget||'غير محددة')+'\nمصاريف شهر '+$('month').value+':\n'+data,{onText:({text})=>{$('advice').textContent=text}})}
+ catch(e){$('advice').textContent='تعذّر التحليل الآن. حاول لاحقاً.'}
+ $('ask').disabled=false};
+(async()=>{try{ai=window.claude&&await window.claude.use('sample')}catch(e){}$('aisec').hidden=!ai})();
+function fail(){$('status').textContent='تعذّر الحفظ. تحقّق من الاتصال وحاول مرة أخرى.'}
+function persistLocal(){if(!local.save())$('status').textContent='لا يمكن الحفظ على هذا الجهاز؛ ستضيع البيانات عند الإغلاق.'}
+function setMode(x){editing=x?x.id:null;$('ftitle').textContent=x?'تعديل مصروف':'إضافة مصروف';$('add').textContent=x?'حفظ التعديل':'إضافة';$('cancel').hidden=!x}
+function edit(x){setMode(x);for(const k of ['cat','amount','date','note','payer'])$(k).value=x[k]||'';$('form').scrollIntoView({behavior:'smooth'})}
+function clearForm(){setMode(null);$('amount').value='';$('note').value=''}
+$('cancel').onclick=clearForm;
+async function saveSettings(){if(db){try{await db.doc(base+'/settings').set(settings)}catch(e){fail()}}else persistLocal()}
+$('catform').onsubmit=e=>{e.preventDefault();const c=$('newcat').value.trim();if(!ready||!c)return;if(!allCats().includes(c))settings={...settings,custom:[...(settings.custom||[]),c]};$('newcat').value='';fillCats();$('cat').value=c;saveSettings()};
+$('q').oninput=render;
+$('csv').onclick=async()=>{const esc=v=>{let t=String(v??'');if(/^[=+\-@]/.test(t))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+ const rows=[['التاريخ','الصنف','المبلغ','ملاحظة','من دفع'],...monthList().map(x=>[x.date,x.cat,x.amount,x.note,x.payer])];
+ try{await downloads.save({filename:'masarif-'+$('month').value+'.csv',data:'\ufeff'+rows.map(a=>a.map(esc).join(',')).join('\n')})}catch(e){$('status').textContent='لم يتم تنزيل الملف.'}};
+async function remove(id){if(editing===id)clearForm();if(db){try{await db.doc(base+'/lists/expenses/'+id).delete()}catch(e){fail()}}else{items=items.filter(x=>x.id!==id);persistLocal();render()}}
+$('form').onsubmit=async e=>{e.preventDefault();if(!ready)return;
+ const amount=parseFloat($('amount').value);if(!(amount>0))return;
+ const x={id:editing||Date.now().toString(36)+Math.random().toString(36).slice(2,7),payer:$('payer').value.trim(),cat:$('cat').value,amount,date:$('date').value,note:$('note').value.trim()};
+ $('month').value=x.date.slice(0,7);
+ if(db){$('add').disabled=true;try{await db.doc(base+'/lists/expenses/'+x.id).set(x);clearForm()}catch(err){fail()}$('add').disabled=false}
+ else{items=[...items.filter(y=>y.id!==x.id),x];persistLocal();clearForm();render()}};
+for(const k of ['family','budget','currency'])$(k).onchange=async()=>{if(!ready)return;settings={...settings,[k]:$(k).value};render();
+ saveSettings()};
+$('month').onchange=()=>{$('advice').textContent='';render()};
+function useLocal(){db=null;const s=local.load();if(s){items=s.items||[];settings={...settings,...s.settings}}ready=true;$('status').textContent='تُحفظ البيانات في هذا المتصفح فقط.';fill();render()}
+downloads={async save({filename,data}){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([data],{type:'text/csv;charset=utf-8'}));l.download=filename;document.body.append(l);l.click();l.remove()}};$('csv').hidden=false;
+(async()=>{fill();render();
+ try{
+  const c=window.claude;const store=c&&await c.use('db'),user=c&&await c.use('user'),id=user&&await user.id();
+  if(!store||!id)return useLocal();
+  db=store;base='data/users/'+id;
+  const s=await db.doc(base+'/settings').get();if(s.exists)settings={...settings,...s.data()};fill();
+  db.collection(base+'/lists/expenses').onSnapshot(q=>{items=q.docs.map(x=>x.data());ready=true;$('status').textContent='بياناتك محفوظة وخاصة بك.';render()},()=>fail());
+ }catch(e){useLocal()}
+})();
+</script>
+</html>
